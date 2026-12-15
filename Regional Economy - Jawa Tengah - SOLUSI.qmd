@@ -426,34 +426,18 @@ Constrained <- as.matrix(DeskripsiSektor[, 5])
 
 ## Linkages analysis
 
-Analisis keterkaitan sektor digunakan untuk mengetahui seberapa kuat interaksi antarsektor dalam suatu wilayah melalui hubungan input yang dibutuhkan dan output yang dihasilkan. Keterkaitan antarsektor dapat dilihat dari dua arah, yaitu keterkaitan ke belakang (backward linkage) dan keterkaitan ke depan (forward linkage). Semakin tinggi nilai backward linkage, semakin besar ketergantungan suatu sektor terhadap input yang berasal dari sektor-sektor lainnya. Sementara itu, semakin tinggi nilai forward linkage, semakin besar peran output suatu sektor sebagai input bagi sektor-sektor lainnya.
 
-Klasifikasi sektor dalam diagram dilakukan berdasarkan Indeks Daya Penyebaran (backward linkage) dan Indeks Derajat Kepekaan (forward linkage), dengan nilai 1,00 sebagai threshold yang merepresentasikan rata-rata keterkaitan antarsektor. Dengan demikian, sektor dengan nilai indeks lebih dari 1 menunjukkan keterkaitan yang berada di atas rata-rata, sedangkan nilai kurang dari 1 menunjukkan keterkaitan yang berada di bawah rata-rata.
-
-Hasil analisis backward dan forward linkage di BUKECAP tahun 2025 menunjukkan bahwa sektor yang berada pada Kuadran I, yaitu sektor dengan nilai backward linkage dan forward linkage di atas 1, memiliki keterkaitan antarsektor yang kuat baik ke belakang maupun ke depan. Sektor-sektor tersebut memiliki peran strategis dalam struktur perekonomian karena peningkatan aktivitasnya berpotensi meningkatkan permintaan terhadap input dari sektor lain sekaligus meningkatkan ketersediaan output yang digunakan sebagai input oleh sektor lainnya. Sektor yang termasuk dalam Kuadran I di BUKECAP antara lain X35, X22, X11, X33, dan X49.
-
-Kuadran II menunjukkan sektor dengan backward linkage di atas 1 dan forward linkage di bawah 1. Sektor dalam kelompok ini relatif kuat dalam menarik input dari sektor lainnya. Dengan demikian, peningkatan permintaan akhir terhadap sektor tersebut berpotensi mendorong peningkatan aktivitas pada sektor-sektor yang menjadi pemasok inputnya. Kuadran III menunjukkan sektor dengan backward linkage di bawah 1 dan forward linkage di atas 1. Sektor dalam kelompok ini memiliki peran relatif penting sebagai penyedia output yang digunakan sebagai input oleh sektor lainnya. Oleh karena itu, perubahan aktivitas pada sektor-sektor tersebut berpotensi memengaruhi keberlangsungan aktivitas sektor hilir yang menggunakan outputnya sebagai input.
-
-Sementara itu, Kuadran IV menunjukkan sektor dengan backward linkage dan forward linkage di bawah 1. Hal ini menunjukkan bahwa keterkaitan sektor tersebut, baik sebagai pengguna input maupun sebagai penyedia output bagi sektor lainnya, relatif berada di bawah rata-rata. Dengan demikian, perubahan aktivitas pada sektor-sektor dalam kuadran ini cenderung memiliki efek keterkaitan antarsektor yang relatif lebih terbatas.
-
-```{r, echo = FALSE, warning=FALSE}
+```{r, linkage-bukecap, echo = FALSE, warning=FALSE, fig.width=16, fig.height=9, out.width="100%"}
 # ==============================================================================
 # MENGHITUNG Backward dan Forward Linkage
 # ==============================================================================
-# Direct Backward Linkage (DBL)  (Penjumlahan Kolom Matriks A)
 dbl <- colSums(A_prov)
-# Total Backward Linkage (TBL)  = Sum per Kolom pada Invers Leontief
 tbl <- colSums(Leontief_Inverse)
-# Indeks Total Backward Linkage (ITBL) / Indeks Daya Penyebaran Total (IDP)
 itbl <- tbl / mean(tbl)
 
-# Direct Forward Linkage (DFL)  (Penjumlahan Baris Matriks A)
 dfl <- rowSums(A_prov)
-# Total Forward Linkage (TFL)  = Sum per Baris pada Invers Leontief
 tfl <- rowSums(Leontief_Inverse)
-# Indeks Total Forward Linkage (ITFL) / Indeks Derajat Kepekaan Total (IDK)
 itfl <- tfl / mean(tfl)
-
 
 tabel_linkage <- data.frame(
   id_Sektor = kolom_Sektor,
@@ -464,11 +448,7 @@ tabel_linkage <- data.frame(
   ITFL = round(itfl, 4)
 )
 
-# ------------------------------------------------------------------------------
 # PENGELOMPOKAN KE DALAM 4 KUADRAN SEKTOR EKONOMI
-# ------------------------------------------------------------------------------
-# masih menerapkan nilai 1, belum tau landasan pemilihan benchmarknya
-
 tabel_kuadran <- tabel_linkage %>%
   mutate(
     Kuadran = case_when(
@@ -483,24 +463,15 @@ tabel_kuadran <- tabel_linkage %>%
       ITBL <= 1 & ITFL > 1 ~ "Sektor Pendukung Hilir (Forward-Oriented)",
       TRUE               ~ "Sektor Lemah / Terisolasi (Weak Sector)"
     )
-  )
+  ) %>%
+  left_join(DeskripsiSektor, by = c("nama_Sektor" = "NamaSektor"))
 
-# Gabung informasi tabel kuadran dengan tabel input deskrpisi sektor
-tabel_kuadran <- tabel_kuadran %>%
-  left_join(DeskripsiSektor, by = c("nama_Sektor" = "NamaSektor")) # Sesuaikan nama kolom kunci
-
-# 4. VISUALISASI DIAGRAM KUADRAN (MENGGUNAKAN LABELS = NamaPendek)
+# VISUALISASI DIAGRAM KUADRAN SEKTOR MIKRO
 p_linkagePendek <- ggplot(tabel_kuadran, aes(x = ITBL, y = ITFL, label = NamaPendek)) +
   geom_point(aes(color = Kuadran), size = 3) +
   geom_hline(yintercept = 1, linetype = "dashed", color = "red") +
   geom_vline(xintercept = 1, linetype = "dashed", color = "red") +
-  
-  # Opsi A: Menggunakan geom_text_repel agar label otomatis tidak bertabrakan
   geom_text_repel(size = 3, max.overlaps = 20, fontface = "bold") +
-  
-  # Opsi B: Menggunakan geom_text bawaan (uncomment jika tidak ingin pakai ggrepel)
-  # geom_text(vjust = -0.7, size = 2.5, check_overlap = TRUE) +
-  
   labs(
     title = "Diagram Kuadran Backward & Forward Linkage Sektor Ekonomi",
     subtitle = "Garis Merah Putus-putus Menunjukkan Batas Indeks = 1.00",
@@ -514,14 +485,9 @@ p_linkagePendek <- ggplot(tabel_kuadran, aes(x = ITBL, y = ITFL, label = NamaPen
     legend.position = "bottom"
   )
 
-# Tampilkan Plot
 p_linkagePendek
 
-# ==============================================================================
 # ANALISIS LINKAGE BERDASARKAN KATEGORI SEKTOR MAKRO (KSM)
-# ==============================================================================
-
-# 1. Agregasi Rata-Rata ITBL dan ITFL Berdasarkan Kolom KSM (17 Sektor Makro)
 tabel_kuadran_ksm <- tabel_kuadran %>%
   filter(!is.na(KSM) & KSM != "") %>%
   group_by(KSM) %>%
@@ -542,35 +508,22 @@ tabel_kuadran_ksm <- tabel_kuadran %>%
       Mean_ITBL > 1 & Mean_ITFL > 1  ~ "Sektor Kunci (Key Sector)",
       Mean_ITBL > 1 & Mean_ITFL <= 1 ~ "Sektor Pendorong Hulu (Backward-Oriented)",
       Mean_ITBL <= 1 & Mean_ITFL > 1 ~ "Sektor Pendukung Hilir (Forward-Oriented)",
-      TRUE                           ~ "Sektor Lemah / Terisolasi (Weak Sector)"
+      TRUE                           ~ "Sektor Terisolasi / Lemah (Weak Sector)"
     )
   )
 
-
-# 3. Visualisasi Diagram Kuadran Linkage Tingkat KSM
 p_linkage_ksm <- ggplot(tabel_kuadran_ksm, aes(x = Mean_ITBL, y = Mean_ITFL, label = KSM)) +
   geom_point(aes(color = Kuadran, size = Jumlah_Sektor_Mikro)) +
-  
-  # Garis Threshold Indeks = 1.00
   geom_hline(yintercept = 1, linetype = "dashed", color = "red", linewidth = 0.8) +
   geom_vline(xintercept = 1, linetype = "dashed", color = "red", linewidth = 0.8) +
-  
-  # Repel Label Nama KSM agar tidak saling menutupi
-  geom_text_repel(
-    size = 3.8, 
-    fontface = "bold", 
-    max.overlaps = 20,
-    box.padding = 0.4
-  ) +
-  
-  # Kustomisasi Skala dan Label
+  geom_text_repel(size = 3.8, fontface = "bold", max.overlaps = 20, box.padding = 0.4) +
   scale_size_continuous(name = "Jumlah Sektor Mikro", range = c(3, 8)) +
   scale_color_manual(
     values = c(
-      "K1 (BL Tinggi, FL Tinggi)" = "#C62828",  # Merah
-      "K2 (BL Tinggi, FL Rendah)" = "#2E7D32", # hijau
-      "K3 (BL Rendah, FL Tinggi)" = "#4CEDE5", # cyan
-      "K4 (BL Rendah, FL Rendah)" = "#F080F2" # ungu
+      "K1 (BL Tinggi, FL Tinggi)" = "#C62828",
+      "K2 (BL Tinggi, FL Rendah)" = "#2E7D32",
+      "K3 (BL Rendah, FL Tinggi)" = "#4CEDE5",
+      "K4 (BL Rendah, FL Rendah)" = "#F080F2"
     )
   ) +
   labs(
@@ -589,11 +542,8 @@ p_linkage_ksm <- ggplot(tabel_kuadran_ksm, aes(x = Mean_ITBL, y = Mean_ITFL, lab
     panel.grid.minor = element_blank()
   )
 
-# Tampilkan Chart Kuadran KSM
 print(p_linkage_ksm)
 
-
-# 2. Cetak Tabel Ringkasan Kuadran KSM (Format DT)
 df_tabel_kuadran_ksm <- datatable(
   tabel_kuadran_ksm %>%
     mutate(
@@ -604,21 +554,80 @@ df_tabel_kuadran_ksm <- datatable(
   options = list(pageLength = 10, autoWidth = TRUE)
 )
 
-# Tampilkan Tabel
 df_tabel_kuadran_ksm
-
-
 ```
+
+```{r, hitung-narasi-linkage-bukecap, include = FALSE}
+tbl_bk  <- colSums(Leontief_Inverse)
+itbl_bk <- tbl_bk / mean(tbl_bk)
+tfl_bk  <- rowSums(Leontief_Inverse)
+itfl_bk <- tfl_bk / mean(tfl_bk)
+
+raw_const_link_bk <- as.numeric(DeskripsiSektor$Constrained[1:jml_sektor])
+is_lahan_link_bk  <- ifelse(!is.na(raw_const_link_bk) & raw_const_link_bk == 1, 1, 0)
+
+df_link_bukecap <- data.frame(
+  nama_Sektor = namaSektor,
+  ITBL        = itbl_bk,
+  ITFL        = itfl_bk,
+  Is_Lahan    = is_lahan_link_bk
+) %>%
+  left_join(DeskripsiSektor %>% select(NamaSektor, KSM), by = c("nama_Sektor" = "NamaSektor")) %>%
+  mutate(
+    Kuadran = case_when(
+      ITBL > 1 & ITFL > 1  ~ "K1",
+      ITBL > 1 & ITFL <= 1 ~ "K2",
+      ITBL <= 1 & ITFL > 1 ~ "K3",
+      TRUE                 ~ "K4"
+    )
+  )
+
+n_k1_bk <- sum(df_link_bukecap$Kuadran == "K1")
+n_k2_bk <- sum(df_link_bukecap$Kuadran == "K2")
+n_k3_bk <- sum(df_link_bukecap$Kuadran == "K3")
+n_k4_bk <- sum(df_link_bukecap$Kuadran == "K4")
+
+sektor_k1_bk <- df_link_bukecap %>%
+  filter(Kuadran == "K1") %>%
+  arrange(desc(ITBL + ITFL)) %>%
+  pull(nama_Sektor)
+
+txt_sektor_k1_bk <- ifelse(
+  length(sektor_k1_bk) > 0,
+  paste(sektor_k1_bk, collapse = ", "),
+  "tidak terdapat sektor"
+)
+
+n_lahan_k1_bk <- sum(df_link_bukecap$Kuadran == "K1" & df_link_bukecap$Is_Lahan == 1)
+
+ksm_k1_bk <- df_link_bukecap %>%
+  filter(!is.na(KSM) & KSM != "") %>%
+  group_by(KSM) %>%
+  summarise(
+    Mean_ITBL = mean(ITBL, na.rm = TRUE),
+    Mean_ITFL = mean(ITFL, na.rm = TRUE),
+    .groups = "drop"
+  ) %>%
+  filter(Mean_ITBL > 1 & Mean_ITFL > 1) %>%
+  pull(KSM)
+
+txt_ksm_k1_bk <- ifelse(
+  length(ksm_k1_bk) > 0,
+  paste(ksm_k1_bk, collapse = ", "),
+  "belum terdapat kategori sektor makro"
+)
+```
+Analisis keterkaitan sektor digunakan untuk mengetahui seberapa kuat interaksi antarsektor dalam suatu wilayah melalui hubungan input yang dibutuhkan dan output yang dihasilkan. Keterkaitan antarsektor dapat dilihat dari dua arah, yaitu keterkaitan ke belakang (*backward linkage*) dan keterkaitan ke depan (*forward linkage*). Semakin tinggi nilai *backward linkage*, semakin besar ketergantungan suatu sektor terhadap input yang berasal dari sektor-sektor lainnya. Sementara itu, semakin tinggi nilai *forward linkage*, semakin besar peran output suatu sektor sebagai input bagi sektor-sektor lainnya.
+
+Klasifikasi sektor dalam diagram dilakukan berdasarkan Indeks Daya Penyebaran (*backward linkage*) dan Indeks Derajat Kepekaan (*forward linkage*), dengan nilai 1,00 sebagai *threshold* yang merepresentasikan rata-rata keterkaitan antarsektor. Dengan demikian, sektor dengan nilai indeks lebih dari 1 menunjukkan keterkaitan yang berada di atas rata-rata, sedangkan nilai kurang dari 1 menunjukkan keterkaitan yang berada di bawah rata-rata.
+
+Hasil pemetaan struktur keterkaitan ekonomi wilayah BUKECAP tahun 2025 menunjukkan bahwa pada tingkat mikro terdapat **`r n_k1_bk`** sektor yang tergolong sebagai **Sektor Kunci (Kuadran I)** dengan nilai ITBL dan ITFL di atas rata-rata (> 1,00), yakni: **`r txt_sektor_k1_bk`** (di mana **`r n_lahan_k1_bk`** di antaranya merupakan sektor berbasis lahan). Sektor-sektor tersebut memiliki peran strategis dalam struktur perekonomian karena peningkatan aktivitasnya berpotensi meningkatkan permintaan terhadap input dari sektor lain sekaligus meningkatkan ketersediaan output yang digunakan sebagai input oleh sektor lainnya.
+
+Sementara itu, **`r n_k2_bk`** sektor berada pada **Kuadran II** (pendorong hulu dengan daya penyebaran tinggi), **`r n_k3_bk`** sektor pada **Kuadran III** (pendukung hilir dengan derajat kepekaan tinggi), dan **`r n_k4_bk`** sektor lainnya berada pada **Kuadran IV** (keterkaitan di bawah rata-rata). Secara agregat Klasifikasi Sektor Makro (KSM), kelompok sektor yang menempati posisi strategis sebagai **Sektor Kunci (Kuadran I)** adalah **`r txt_ksm_k1_bk`**.
 
 ## Multiplier Analysis
 
-Analisis multiplier digunakan untuk mengetahui besarnya dampak ekonomi yang ditimbulkan oleh perubahan permintaan akhir pada suatu sektor terhadap perekonomian secara keseluruhan. Dampak ekonomi yang dianalisis meliputi output, tenaga kerja, pendapatan, dan kebutuhan impor.
-
-Output multiplier menunjukkan besarnya perubahan total output seluruh sektor yang ditimbulkan oleh adanya perubahan permintaan akhir pada suatu sektor. Hasil analisis output multiplier di wilayah BUKECAP tahun 2025 menunjukkan bahwa sektor industri barang galian bukan logam memiliki nilai output multiplier tertinggi, diikuti oleh sektor ketenagalistrikan, angkutan perairan, angkutan udara, dan industri logam dasar. Sektor industri barang galian bukan logam memiliki nilai output multiplier sebesar 0,2881. Artinya, setiap peningkatan permintaan akhir sebesar Rp1 juta pada sektor tersebut akan mendorong peningkatan output perekonomian secara keseluruhan sebesar sekitar Rp288 ribu melalui keterkaitan antarsektor.
-
-Dari 15 sektor dengan nilai output multiplier tertinggi, belum terdapat sektor berbasis lahan yang masuk dalam kelompok tersebut. Hal ini menunjukkan bahwa, berdasarkan struktur keterkaitan input-output BUKECAP tahun 2025, sektor berbasis lahan belum menjadi sektor yang memiliki efek pengganda output paling besar dibandingkan sektor-sektor lainnya.
-
-```{r, echo = FALSE, warning=FALSE}
+```{r, output-multiplier-bukecap, echo = FALSE, warning=FALSE}
 # ==============================================================================
 # MENGHITUNG MULTIPLIERS (OUTPUT, INCOME, LABOUR, IMPORT)
 # TINGKAT SEKTORAL DAN RATA-RATA KSM (SEKTOR MAKRO)
@@ -771,6 +780,7 @@ p_output_colored <- ggplot(top15_output_lahan, aes(x = reorder(nama_Sektor, Outp
   theme_minimal() +
   theme(
     plot.title = element_text(face = "bold", size = 12, color = "#E65100"),
+    plot.title.position = "plot",
     axis.text.y = element_text(size = 8.5),
     legend.position = "bottom"
   )
@@ -796,6 +806,7 @@ p_income_colored <- ggplot(top15_income_lahan, aes(x = reorder(nama_Sektor, Inco
   theme_minimal() +
   theme(
     plot.title = element_text(face = "bold", size = 12, color = "#4E342E"),
+    plot.title.position = "plot",
     axis.text.y = element_text(size = 8.5),
     legend.position = "bottom"
   )
@@ -821,6 +832,7 @@ p_labour_colored <- ggplot(top15_labour_lahan, aes(x = reorder(nama_Sektor, Labo
   theme_minimal() +
   theme(
     plot.title = element_text(face = "bold", size = 12, color = "#0D47A1"),
+    plot.title.position = "plot",
     axis.text.y = element_text(size = 8.5),
     legend.position = "bottom"
   )
@@ -846,50 +858,141 @@ p_import_colored <- ggplot(top15_import_lahan, aes(x = reorder(nama_Sektor, Impo
   theme_minimal() +
   theme(
     plot.title = element_text(face = "bold", size = 12, color = "#B71C1C"),
+    plot.title.position = "plot",
     axis.text.y = element_text(size = 8.5),
     legend.position = "bottom"
   )
 
-# ------------------------------------------------------------------------------
-# PANGGIL GRAFIK MASING-MASING
-# ------------------------------------------------------------------------------
 
+```
+
+```{r, hitung-narasi-multiplier-bukecap, include = FALSE}
+raw_constrained_bk <- as.numeric(DeskripsiSektor$Constrained[1:jml_sektor])
+is_lahan_bk <- ifelse(!is.na(raw_constrained_bk) & raw_constrained_bk == 1, 1, 0)
+
+df_mult_bukecap <- data.frame(
+  nama_Sektor = namaSektor,
+  Is_Lahan    = is_lahan_bk,
+  Output_Mult = output_mult,
+  Income_Eff  = tot_income_effect,
+  Labour_Eff  = tot_labour_effect,
+  Import_Eff  = tot_import_effect
+)
+
+# --- Output ---
+top_out_bk <- df_mult_bukecap %>% arrange(desc(Output_Mult))
+txt_out1_nama_bk <- top_out_bk$nama_Sektor[1]
+txt_out1_val_bk  <- format(round(top_out_bk$Output_Mult[1], 4), decimal.mark = ",")
+txt_out1_rp_bk   <- format(round(top_out_bk$Output_Mult[1], 2), decimal.mark = ",")
+txt_out2_nama_bk <- top_out_bk$nama_Sektor[2]
+txt_out2_val_bk  <- format(round(top_out_bk$Output_Mult[2], 4), decimal.mark = ",")
+txt_out3_nama_bk <- top_out_bk$nama_Sektor[3]
+txt_out3_val_bk  <- format(round(top_out_bk$Output_Mult[3], 4), decimal.mark = ",")
+
+n_lahan_out15_bk <- top_out_bk %>% slice(1:15) %>% filter(Is_Lahan == 1) %>% nrow()
+lahan_out15_bk   <- top_out_bk %>% slice(1:15) %>% filter(Is_Lahan == 1) %>% pull(nama_Sektor)
+txt_lahan_out_bk <- dplyr::case_when(
+  n_lahan_out15_bk == 0 ~ "belum terdapat sektor berbasis lahan yang masuk dalam kelompok tersebut",
+  n_lahan_out15_bk <= 7 ~ paste0("terdapat ", n_lahan_out15_bk, " sektor berbasis lahan yang masuk dalam kelompok tersebut (", paste(lahan_out15_bk, collapse = ", "), ")"),
+  TRUE                  ~ paste0("mayoritas diisi oleh sektor berbasis lahan (", n_lahan_out15_bk, " dari 15 sektor), yaitu ", paste(lahan_out15_bk, collapse = ", "))
+)
+
+# --- Labour ---
+top_lab_bk <- df_mult_bukecap %>% arrange(desc(Labour_Eff))
+txt_lab1_nama_bk   <- top_lab_bk$nama_Sektor[1]
+txt_lab1_val_bk    <- format(round(top_lab_bk$Labour_Eff[1], 4), decimal.mark = ",")
+txt_lab1_milyar_bk <- format(round(top_lab_bk$Labour_Eff[1] * 1000, 0), big.mark = ".", decimal.mark = ",")
+txt_lab2_nama_bk   <- top_lab_bk$nama_Sektor[2]
+txt_lab2_val_bk    <- format(round(top_lab_bk$Labour_Eff[2], 4), decimal.mark = ",")
+txt_lab3_nama_bk   <- top_lab_bk$nama_Sektor[3]
+txt_lab3_val_bk    <- format(round(top_lab_bk$Labour_Eff[3], 4), decimal.mark = ",")
+
+lahan_lab15_bk   <- top_lab_bk %>% slice(1:15) %>% filter(Is_Lahan == 1) %>% pull(nama_Sektor)
+n_lahan_lab15_bk <- length(lahan_lab15_bk)
+txt_lahan_lab_bk <- paste(lahan_lab15_bk, collapse = ", ")
+
+# --- Income (Logika 4 Tingkat: 0, 1-3, 4-7, >7) ---
+top_inc_bk <- df_mult_bukecap %>% arrange(desc(Income_Eff))
+txt_inc1_nama_bk <- top_inc_bk$nama_Sektor[1]
+txt_inc1_val_bk  <- format(round(top_inc_bk$Income_Eff[1], 4), decimal.mark = ",")
+txt_inc1_ribu_bk <- format(round(top_inc_bk$Income_Eff[1] * 1000, 0), big.mark = ".", decimal.mark = ",")
+txt_inc2_nama_bk <- top_inc_bk$nama_Sektor[2]
+txt_inc2_val_bk  <- format(round(top_inc_bk$Income_Eff[2], 4), decimal.mark = ",")
+txt_inc3_nama_bk <- top_inc_bk$nama_Sektor[3]
+txt_inc3_val_bk  <- format(round(top_inc_bk$Income_Eff[3], 4), decimal.mark = ",")
+
+lahan_inc15_bk   <- top_inc_bk %>% slice(1:15) %>% filter(Is_Lahan == 1) %>% pull(nama_Sektor)
+n_lahan_inc15_bk <- length(lahan_inc15_bk)
+
+txt_lahan_inc_bk <- dplyr::case_when(
+  n_lahan_inc15_bk == 0 ~ "belum terdapat sektor berbasis lahan yang masuk dalam kelompok tersebut",
+  n_lahan_inc15_bk <= 3 ~ paste0("hanya terdapat ", n_lahan_inc15_bk, " sektor berbasis lahan yaitu ", paste(lahan_inc15_bk, collapse = ", ")),
+  n_lahan_inc15_bk <= 7 ~ paste0("terdapat ", n_lahan_inc15_bk, " sektor berbasis lahan yaitu ", paste(lahan_inc15_bk, collapse = ", ")),
+  TRUE                  ~ paste0("mayoritas diisi oleh sektor berbasis lahan (", n_lahan_inc15_bk, " dari 15 sektor), yaitu ", paste(lahan_inc15_bk, collapse = ", "))
+)
+
+txt_kesimpulan_inc_bk <- dplyr::case_when(
+  n_lahan_inc15_bk == 0 ~ "Hal ini menunjukkan bahwa penciptaan pendapatan rumah tangga berbasis upah dan gaji formal di BUKECAP masih didominasi oleh sektor jasa dan non-lahan, sementara pendapatan masyarakat pada sektor berbasis lahan lebih banyak terakumulasi dalam bentuk surplus usaha/pendapatan mandiri rumah tangga (mixed income) di luar komponen upah formal.",
+  n_lahan_inc15_bk <= 3 ~ "Hal ini menunjukkan bahwa penciptaan pendapatan rumah tangga berbasis upah dan gaji formal di BUKECAP masih didominasi oleh sektor jasa dan non-lahan yang bersifat padat gaji, sedangkan pada sektor berbasis lahan, nilai tambah ekonomi masyarakat lebih banyak tercermin dalam bentuk surplus usaha/pendapatan usaha rumah tangga dibandingkan upah formal.",
+  n_lahan_inc15_bk <= 7 ~ "Hal ini menunjukkan bahwa sektor berbasis lahan memiliki kontribusi yang cukup berimbang bersama sektor jasa dalam mendorong pembentukan pendapatan rumah tangga di BUKECAP.",
+  TRUE                  ~ "Hal ini mengindikasikan bahwa sektor berbasis lahan mendominasi struktur penciptaan pendapatan rumah tangga di BUKECAP, sehingga stimulus permintaan akhir pada komoditas berbasis lahan akan mengalir secara luas sebagai peningkatan pendapatan masyarakat."
+)
+
+# --- Import ---
+top_imp_bk <- df_mult_bukecap %>% arrange(desc(Import_Eff))
+txt_imp1_nama_bk <- top_imp_bk$nama_Sektor[1]
+txt_imp1_val_bk  <- format(round(top_imp_bk$Import_Eff[1], 4), decimal.mark = ",")
+txt_imp1_ribu_bk <- format(round(top_imp_bk$Import_Eff[1] * 1000, 0), big.mark = ".", decimal.mark = ",")
+txt_imp2_nama_bk <- top_imp_bk$nama_Sektor[2]
+txt_imp2_val_bk  <- format(round(top_imp_bk$Import_Eff[2], 4), decimal.mark = ",")
+txt_imp3_nama_bk <- top_imp_bk$nama_Sektor[3]
+txt_imp3_val_bk  <- format(round(top_imp_bk$Import_Eff[3], 4), decimal.mark = ",")
+
+n_lahan_imp15_bk <- top_imp_bk %>% slice(1:15) %>% filter(Is_Lahan == 1) %>% nrow()
+lahan_imp15_bk   <- top_imp_bk %>% slice(1:15) %>% filter(Is_Lahan == 1) %>% pull(nama_Sektor)
+txt_lahan_imp_bk <- ifelse(
+  n_lahan_imp15_bk == 0,
+  "tidak terdapat sektor berbasis lahan",
+  paste0("hanya terdapat ", n_lahan_imp15_bk, " sektor berbasis lahan (", paste(lahan_imp15_bk, collapse = ", "), ")")
+)
+```
+
+Analisis multiplier digunakan untuk mengetahui besarnya dampak ekonomi yang ditimbulkan oleh perubahan permintaan akhir pada suatu sektor terhadap perekonomian secara keseluruhan. Dampak ekonomi yang dianalisis meliputi output, tenaga kerja, pendapatan, dan kebutuhan impor.
+
+Output multiplier menunjukkan besarnya perubahan total output seluruh sektor yang ditimbulkan oleh adanya perubahan permintaan akhir pada suatu sektor. Hasil analisis output multiplier di wilayah BUKECAP tahun 2025 menunjukkan bahwa sektor **`r txt_out1_nama_bk`** memiliki nilai output multiplier tertinggi (**`r txt_out1_val_bk`**), diikuti oleh sektor **`r txt_out2_nama_bk`** (**`r txt_out2_val_bk`**) dan **`r txt_out3_nama_bk`** (**`r txt_out3_val_bk`**). Sektor **`r txt_out1_nama_bk`** memiliki nilai output multiplier sebesar **`r txt_out1_val_bk`**. Artinya, setiap peningkatan permintaan akhir sebesar Rp1 juta pada sektor tersebut akan mendorong peningkatan output perekonomian secara keseluruhan sebesar sekitar Rp **`r txt_out1_rp_bk`** juta melalui keterkaitan antarsektor.
+
+Dari 15 sektor dengan nilai output multiplier tertinggi, **`r txt_lahan_out_bk`**. Hal ini menunjukkan bahwa, berdasarkan struktur keterkaitan input-output BUKECAP tahun 2025, sektor berbasis lahan belum menjadi sektor yang memiliki efek pengganda output paling besar dibandingkan sektor-sektor lainnya.
+
+```{r, plot-output-bk, echo = FALSE, warning=FALSE}
 p_output_colored
-
-
 ```
 
-Analisis Labour effect menunjukkan besarnya tambahan tenaga kerja yang terserap sebagai dampak dari peningkatan permintaan akhir pada suatu sektor, baik secara langsung maupun tidak langsung melalui keterkaitan antarsektor. Nilai labour effect dinyatakan dalam jumlah tenaga kerja yang terserap untuk setiap peningkatan permintaan akhir sebesar Rp1 juta.
+Analisis *labour effect* menunjukkan besarnya tambahan tenaga kerja yang terserap sebagai dampak dari peningkatan permintaan akhir pada suatu sektor, baik secara langsung maupun tidak langsung melalui keterkaitan antarsektor. Nilai *labour effect* dinyatakan dalam jumlah tenaga kerja yang terserap untuk setiap peningkatan permintaan akhir sebesar Rp1 juta.
 
-Hasil analisis labour effect di wilayah BUKECAP tahun 2025 menunjukkan bahwa sektor tembakau memiliki labour effect tertinggi (0,0255), diikuti oleh sektor pengadaan air, pengelolaan sampah, limbah, dan daur ulang (0,0248), tebu (0,0225), hortikultura (0,0221), serta jasa lainnya (0,213). Nilai labour effect sektor tembakau sebesar 0,0255 bermakna bahwa setiap peningkatan permintaan akhir sebesar Rp1 juta pada sektor tersebut berpotensi meningkatkan penyerapan tenaga kerja sekitar 0,0255 orang, atau setara dengan sekitar 26 orang untuk setiap peningkatan permintaan akhir sebanyak Rp1 miliar.
+Hasil analisis *labour effect* di wilayah BUKECAP tahun 2025 menunjukkan bahwa sektor **`r txt_lab1_nama_bk`** memiliki *labour effect* tertinggi (**`r txt_lab1_val_bk`**), diikuti oleh sektor **`r txt_lab2_nama_bk`** (**`r txt_lab2_val_bk`**) dan **`r txt_lab3_nama_bk`** (**`r txt_lab3_val_bk`**). Nilai *labour effect* sektor **`r txt_lab1_nama_bk`** sebesar **`r txt_lab1_val_bk`** bermakna bahwa setiap peningkatan permintaan akhir sebesar Rp1 juta pada sektor tersebut berpotensi meningkatkan penyerapan tenaga kerja sekitar **`r txt_lab1_val_bk`** orang, atau setara dengan sekitar **`r txt_lab1_milyar_bk`** orang untuk setiap peningkatan permintaan akhir sebanyak Rp1 miliar.
 
-Berbeda dengan hasil output multiplier, sektor berbasis lahan cukup dominan dalam labour effect. Dari 15 sektor dengan nilai labour effect tertinggi, sebagian besar merupakan sektor berbasis lahan, antara lain tembakau, tebu, hortikultura, kelapa, rempah, tanaman pangan, padi, peternakan, jagung, kopi, serta jasa pertanian, pascapanen, perburuan, dan kegiatan penunjang. Hal ini menunjukkan bahwa sektor berbasis lahan di BUKECAP memiliki peran yang relatif besar dalam penyerapan tenaga kerja.
+Berbeda dengan hasil output multiplier, sektor berbasis lahan cukup dominan dalam *labour effect*. Dari 15 sektor dengan nilai *labour effect* tertinggi, **`r n_lahan_lab15_bk`** sektor di antaranya merupakan sektor berbasis lahan, antara lain **`r txt_lahan_lab_bk`**. Hal ini menunjukkan bahwa sektor berbasis lahan di BUKECAP memiliki peran yang relatif besar dalam penyerapan tenaga kerja.
 
-```{r, echo = FALSE, warning=FALSE}
+```{r, plot-labor-bk, echo = FALSE, warning=FALSE}
 p_labour_colored
-
 ```
 
-Analisis income effect (efek pendapatan) digunakan untuk mengetahui besarnya dampak peningkatan permintaan akhir suatu sektor terhadap pendapatan rumah tangga yang dihasilkan dalam perekonomian. Hasil analisis income effect di wilayah BUKECAP tahun 2025 menunjukkan bahwa sektor real estat memiliki nilai income effect tertinggi, yaitu sebesar 0,5448, diikuti oleh administrasi pemerintahan, pertahanan, dan jaminan sosial wajib (0,5339), aktivitas jasa keuangan, bukan asuransi dan dana pensiun (0,5241), pendidikan (0,5175), dan asuransi, penjaminan, reasuransi, dan dana pensiun (0,5162). Artinya, setiap peningkatan permintaan akhir sebesar Rp1 juta pada sektor real estat akan mendorong peningkatan pendapatan rumah tangga sekitar Rp545 ribu melalui aktivitas ekonomi yang tercipta dalam perekonomian.
+Analisis *income effect* (efek pendapatan) digunakan untuk mengetahui besarnya dampak peningkatan permintaan akhir suatu sektor terhadap pendapatan rumah tangga yang dihasilkan dalam perekonomian. Hasil analisis *income effect* di wilayah BUKECAP tahun 2025 menunjukkan bahwa sektor **`r txt_inc1_nama_bk`** memiliki nilai *income effect* tertinggi, yaitu sebesar **`r txt_inc1_val_bk`**, diikuti oleh **`r txt_inc2_nama_bk`** (**`r txt_inc2_val_bk`**) dan **`r txt_inc3_nama_bk`** (**`r txt_inc3_val_bk`**). Artinya, setiap peningkatan permintaan akhir sebesar Rp1 juta pada sektor **`r txt_inc1_nama_bk`** akan mendorong peningkatan pendapatan rumah tangga sekitar Rp **`r txt_inc1_ribu_bk`** ribu melalui aktivitas ekonomi yang tercipta dalam perekonomian.
 
-Dari 15 sektor dengan nilai income effect tertinggi, belum terdapat sektor berbasis lahan. Kelompok sektor dengan efek pendapatan tertinggi masih didominasi oleh sektor jasa, pemerintahan, keuangan, perdagangan, dan aktivitas penunjang ekonomi. Hal ini menunjukkan bahwa berdasarkan struktur perekonomian BUKECAP tahun 2025, sektor-sektor tersebut memiliki kemampuan yang lebih besar dalam menghasilkan pendapatan rumah tangga dibandingkan sektor berbasis lahan.
+Dari 15 sektor dengan nilai *income effect* tertinggi, **`r txt_lahan_inc_bk`**. `r txt_kesimpulan_inc_bk`
 
-```{r, echo = FALSE, warning=FALSE}
+```{r, plot-income-bk, echo = FALSE, warning=FALSE}
 p_income_colored
-
 ```
 
-Analisis import effect (efek kebocoran impor) digunakan untuk mengetahui besarnya kebutuhan input impor yang timbul akibat peningkatan permintaan akhir pada suatu sektor. Indikator ini menunjukkan seberapa besar bagian dari tambahan permintaan akhir yang harus dipenuhi melalui input dari luar wilayah, sehingga semakin tinggi nilai import effect, semakin besar pula potensi kebocoran ekonomi melalui impor.
+Analisis *import effect* (efek kebocoran impor) digunakan untuk mengetahui besarnya kebutuhan input impor yang timbul akibat peningkatan permintaan akhir pada suatu sektor. Indikator ini menunjukkan seberapa besar bagian dari tambahan permintaan akhir yang harus dipenuhi melalui input dari luar wilayah, sehingga semakin tinggi nilai *import effect*, semakin besar pula potensi kebocoran ekonomi melalui impor.
 
-Hasil analisis import effect di wilayah BUKECAP tahun 2025 menunjukkan bahwa sektor ketenagalistrikan memiliki nilai import effect tertinggi, yaitu sebesar 0,443, diikuti oleh industri produk batubara dan pengilangan minyak bumi (0,4268), industri logam dasar (0,4074), industri tekstil (0,3810), dan industri kendaraan bermotor dan alat angkutan lainnya (0,3810). Artinya, setiap peningkatan permintaan akhir sebesar Rp1 juta pada sektor ketenagalistrikan akan memunculkan kebutuhan input impor sekitar Rp443 ribu. Dengan demikian, relatif tingginya nilai import effect pada sektor tersebut menunjukkan bahwa aktivitas produksinya masih memiliki ketergantungan yang cukup besar terhadap input yang berasal dari luar wilayah BUKECAP.
+Hasil analisis *import effect* di wilayah BUKECAP tahun 2025 menunjukkan bahwa sektor **`r txt_imp1_nama_bk`** memiliki nilai *import effect* tertinggi, yaitu sebesar **`r txt_imp1_val_bk`**, diikuti oleh **`r txt_imp2_nama_bk`** (**`r txt_imp2_val_bk`**), serta **`r txt_imp3_nama_bk`** (**`r txt_imp3_val_bk`**). Untuk sektor **`r txt_imp1_nama_bk`** yang tertinggi memiliki arti, setiap peningkatan permintaan akhir sebesar Rp1 juta pada sektor tersebut akan memunculkan kebutuhan input impor sekitar Rp **`r txt_imp1_ribu_bk`** ribu. Dengan demikian, relatif tingginya nilai *import effect* pada sektor tersebut menunjukkan bahwa aktivitas produksinya masih memiliki ketergantungan yang cukup besar terhadap input yang berasal dari luar wilayah BUKECAP.
 
-Selanjutnya, sektor industri barang logam, bukan mesin dan peralatannya (0,3698), industri mesin dan perlengkapan (0,3585), industri barang logam, komputer, elektronik, optik, dan peralatan listrik (0,3569), serta industri kimia, farmasi, dan obat tradisional (0,3541) juga menunjukkan efek kebocoran impor yang relatif tinggi. Kondisi ini terutama terlihat pada kelompok sektor industri yang membutuhkan bahan baku, komponen, mesin, atau teknologi yang sebagian masih dipasok dari luar wilayah.
+Dari 15 sektor dengan nilai *import effect* tertinggi, **`r txt_lahan_imp_bk`**. Hal ini menunjukkan bahwa sektor berbasis lahan di BUKECAP relatif memiliki kebutuhan input impor yang lebih rendah dibandingkan sektor-sektor lainnya. Kondisi tersebut dapat menjadi indikasi bahwa pengembangan sektor berbasis lahan berpotensi menghasilkan kebocoran impor yang relatif lebih kecil.
 
-Dari 15 sektor dengan nilai import effect tertinggi, tidak terdapat sektor berbasis lahan. Hal ini menunjukkan bahwa sektor berbasis lahan di BUKECAP relatif memiliki kebutuhan input impor yang lebih rendah dibandingkan sektor-sektor lainnya. Kondisi tersebut dapat menjadi indikasi bahwa pengembangan sektor berbasis lahan berpotensi menghasilkan kebocoran impor yang relatif lebih kecil.
-
-```{r, echo = FALSE, warning=FALSE}
+```{r, plot-import-bk, echo = FALSE, warning=FALSE}
 p_import_colored
-
 ```
 
 ## Simulation BAU
@@ -1304,11 +1407,8 @@ hasil_simulasi <- ggplot(plot_df, aes(x = Year)) +
 
 ## PDRB
 
-Pendapatan domestik regional bruto merupakan salah satu indikator kinerja perekonomian suatu wilayah. Proyeksi terhadap PDRB digunakan untuk mengetahui gambaran mengenai arah pertumbuhan ekonomi di suatu wilayah yang didasarkan pada dua skenario utama yakni BaU serta skenario intervensi IMLaS. Skenario BaU didasarkan pada asumsi bahwa kondisi ekonomi dan lingkungan yang berjalan tanpa adanya intervensi kebijakan baru atau perubahan signifikan dalam tata kelola sumber daya hingga tahun 2045. Skenario IMLaS-3 didasarkan pada asumsi bahwa terjadi perubahan penggunaan ruang darat laut melalui kebijakan pengelolaan yang terintegrasi serta usaha peningkatan produktivitas komoditas strategis dibarengi dengan hilirisasi dan peningkatan investasi. Komoditas strategis yang dilakukan intervensi pada IMLaS diantaranya adalah padi, tanaman pangan, kopi, karet, kelapa, peternakan, dan perikanan yang tertuang pada Strategi-2.
 
-Hasil proyeksi menunjukkan bahwa pada akhir periode simulasi tahun 2045, penerapan skenario IMLaS mampu menghasilkan PDRB sebanyak 570,58 triliun rupiah. Angka tersebut 5,2% lebih besar ketimbang hasil proyeksi PDRB menggunakan skenario BaU yakni 542,2 triliun rupiah. Penerapan intervensi skenario IMLaS menunjukkan bahwa rerata laju pertumbuhan ekonomi keseluruhan sektor diproyeksikan sebesar 4,02% (lebih besar ketimbang skenario BAU sebesar 3,76%). Hal ini didorong oleh pertumbuhan sektor SDA dengan perubahan rerata laju pertumbuhan dari 2% (Skenario BaU) menjadi 4% (Skenario IMLaS).
-
-```{r, echo = FALSE, warning=FALSE}
+```{r, pdrb, echo = FALSE, warning=FALSE}
 #Tabel PDRB BAU, LAS1, LAS1+2, LAS1+2+3 seluruh BUKECAP
 final_pdrb <- plot_df
 write_xlsx(final_pdrb, "Final_PDRB_SOLUSI_Bukecap.xlsx")
@@ -1638,15 +1738,24 @@ knitr::kable(
 
 ```
 
+```{r, narasi-pdrb, include = FALSE}
+# Satuan pdrb_bau_2045 dan pdrb_las123_2045 adalah Juta Rupiah -> bagi 1e6 untuk Triliun Rupiah
+txt_pdrb_bau_2045_T    <- format(round(pdrb_bau_2045 / 1e6, 2), decimal.mark = ",")
+txt_pdrb_las123_2045_T <- format(round(pdrb_las123_2045 / 1e6, 2), decimal.mark = ",")
+txt_pdrb_persen_naik   <- format(round(persen_kenaikan_pdrb_2045, 2), decimal.mark = ",")
+txt_cagr_pdrb_bau      <- format(round(cagr_pdrb_bau, 2), decimal.mark = ",")
+txt_cagr_pdrb_las123   <- format(round(cagr_pdrb_las123, 2), decimal.mark = ",")
+txt_cagr_sda_bau       <- format(round(calc_cagr(res_BAU$LAS), 2), decimal.mark = ",")
+txt_cagr_sda_las123    <- format(round(calc_cagr(res_LAS123$LAS), 2), decimal.mark = ",")
+```
+
+Hasil proyeksi menunjukkan bahwa pada akhir periode simulasi tahun 2045, penerapan skenario IMLaS-3 mampu menghasilkan PDRB sebanyak **`r txt_pdrb_las123_2045_T` triliun rupiah**. Angka tersebut **`r txt_pdrb_persen_naik`%** lebih besar ketimbang hasil proyeksi PDRB menggunakan skenario BaU yakni **`r txt_pdrb_bau_2045_T` triliun rupiah**. Penerapan intervensi skenario IMLaS-3 menunjukkan bahwa rerata laju pertumbuhan ekonomi keseluruhan sektor diproyeksikan sebesar **`r txt_cagr_pdrb_las123`%** per tahun (lebih besar ketimbang skenario BAU sebesar **`r txt_cagr_pdrb_bau`%**). Hal ini didorong oleh pertumbuhan sektor SDA/berbasis lahan dengan perubahan rerata laju pertumbuhan dari **`r txt_cagr_sda_bau`%** (Skenario BaU) menjadi **`r txt_cagr_sda_las123`%** (Skenario IMLaS-3).
+
+
 ## Pendapatan Per Kapita
 
-Proyeksi pendapatan masyarakat di wilayah BUKECAP didapat berdasarkan pendekatan koefisien kompensasi tenaga kerja (proporsi upah dan gaji terhadap PDRB) yang dihubungkan secara langsung dengan total PDRB proyeksi tahunan. Selanjutnya, proyeksi pendapatan tersebut dibagi dengan total penduduk BUKECAP untuk memperoleh proyeksi pendapatan per kapita masyarakat.
 
-Sejalan dengan pertumbuhan PDRB regional, penerapan berbagai tingkat skenario IMLaS terbukti mampu memberikan dorongan signifikan terhadap peningkatan pendapatan per kapita di wilayah studi dibandingkan kondisi Business As Usual (BAU).
-
-Intervensi skenario IMLaS-3 diproyeksikan mampu meningkatkan rerata laju pertumbuhan pendapatan per kapita BUKECAP menjadi 3,2%. Penerapan skenario penuh IMLaS-3 ditahun terakhir simulasi menghasilkan selisih kenaikan pendapatan masyarakat keseluruhan BUKECAP sebesar Rp 39,49 juta per kapita, lebih tinggi dibandingkan skenario BAU pada tahun 2045 (peningkatan sekitar 5,23%).
-
-```{r, echo = FALSE, warning=FALSE}
+```{r, income, echo = FALSE, warning=FALSE}
 
 #Tabel Income BAU, LAS1, LAS1+2, LAS1+2+3 seluruh BUKECAP
 proporsiupahgaji <- sum(upah_gaji) / sum(pdrb_IO)
@@ -1787,15 +1896,23 @@ knitr::kable(
 
 ```
 
+```{r, narasi-inc-kapita, include = FALSE}
+txt_inc_bau_2045    <- format(round(income_bau_2045, 2), decimal.mark = ",")
+txt_inc_las123_2045 <- format(round(income_las123_2045, 2), decimal.mark = ",")
+txt_inc_selisih     <- format(round(income_las123_2045 - income_bau_2045, 2), decimal.mark = ",")
+txt_inc_persen      <- format(round(persen_kenaikan_2045, 2), decimal.mark = ",")
+txt_cagr_inc_las123 <- format(round(cagr_las123, 2), decimal.mark = ",")
+```
+Proyeksi pendapatan masyarakat di wilayah BUKECAP didapat berdasarkan pendekatan koefisien kompensasi tenaga kerja (proporsi upah dan gaji terhadap PDRB) yang dihubungkan secara langsung dengan total PDRB proyeksi tahunan. Selanjutnya, proyeksi pendapatan tersebut dibagi dengan total penduduk BUKECAP untuk memperoleh proyeksi pendapatan per kapita masyarakat.
+
+Sejalan dengan pertumbuhan PDRB regional, penerapan berbagai tingkat skenario IMLaS terbukti mampu memberikan dorongan signifikan terhadap peningkatan pendapatan per kapita di wilayah studi dibandingkan kondisi *Business As Usual* (BAU).
+
+Intervensi skenario IMLaS-3 diproyeksikan mampu meningkatkan rerata laju pertumbuhan pendapatan per kapita BUKECAP menjadi **`r txt_cagr_inc_las123`%** per tahun. Penerapan skenario penuh IMLaS-3 di tahun terakhir simulasi menghasilkan pendapatan per kapita sebesar **Rp `r txt_inc_las123_2045` juta**, atau memberikan selisih kenaikan pendapatan masyarakat keseluruhan BUKECAP sebesar **Rp `r txt_inc_selisih` juta** per kapita lebih tinggi dibandingkan skenario BAU sebesar **Rp `r txt_inc_bau_2045` juta** pada tahun 2045 (peningkatan sekitar **`r txt_inc_persen`%**).
+
 ## Pendapatan Masyarakat Pesisir per Kapita
 
-Proyeksi pendapatan per kapita masyarakat pesisir dihitung dengan membagi proyeksi pendapatan masyarakat pesisir BUKECAP dengan proyeksi populasi masyarakat pesisir. Kedua proyeksi tersebut diestimasi berdasarkan proporsi luas wilayah pesisir terhadap total wilayah BUKECAP, yang dikaitkan dengan proyeksi pendapatan masyarakat dan populasi BUKECAP secara keseluruhan. Pendekatan ini digunakan untuk menggambarkan sejauh mana dampak intervensi terhadap perekonomian regional tercermin pada tingkat kesejahteraan masyarakat pesisir.
 
-Tanpa adanya intervensi pengelolaan berbasis lahan dan pasar yang inklusif, pendapatan per kapita masyarakat pesisir diproyeksikan tumbuh secara alamiah hingga mencapai Rp 44,4 juta pada tahun 2045. Pelaksanaan skenario intervensi secara konsisten menunjukkan deviasi positif di atas kurva BAU. Skenario IMLaS-1 serta IMLaS-2 secara bertahap menaikkan taraf pendapatan kawasan pesisir.
-
-Puncak potensi dicapai pada Skenario IMLaS-3 yang merupakan kombinasi optimal tata guna lahan, produktivitas, dan hilirisasi rantai nilai berbasis lahan/pesisir), di mana pendapatan per kapita masyarakat pesisir diproyeksikan meningkat hingga Rp 46,7 juta pada tahun 2045. Penerapan skenario penuh IMLaS-3 menghasilkan tambahan pendapatan bagi masyarakat pesisir sebesar Rp2,3 juta lebih tinggi dibandingkan skenario BaU pada tahun 2045. Angka ini mencerminkan peningkatan sebesar 5,18% pada pendapatan per kapita masyarakat pesisir jika dibandingkan dengan kondisi tanpa intervensi.
-
-```{r, echo = FALSE, warning=FALSE}
+```{r, pesisir, echo = FALSE, warning=FALSE}
 propLuasPesisir <- propLuasPesisir
 final_income_pesisir <- final_income
 final_income_pesisir[, -1] <- final_income_pesisir[, -1] * propLuasPesisir
@@ -1921,15 +2038,22 @@ knitr::kable(
   kableExtra::row_spec(4, bold = TRUE, background = "#EAEAEA") # Highlight khusus baris ke-6 (Persentase Kenaikan)
 ```
 
+```{r, narasi-pesisir, include = FALSE}
+txt_pes_bau_2045    <- format(round(val_bau_2045_pes, 2), decimal.mark = ",")
+txt_pes_las123_2045 <- format(round(val_las_2045_pes, 2), decimal.mark = ",")
+txt_pes_selisih     <- format(round(val_las_2045_pes - val_bau_2045_pes, 2), decimal.mark = ",")
+txt_pes_persen      <- format(round(persen_kenaikan_pesisir_2045, 2), decimal.mark = ",")
+```
+
+Proyeksi pendapatan per kapita masyarakat pesisir dihitung dengan membagi proyeksi pendapatan masyarakat pesisir BUKECAP dengan proyeksi populasi masyarakat pesisir. Kedua proyeksi tersebut diestimasi berdasarkan proporsi luas wilayah pesisir terhadap total wilayah BUKECAP, yang dikaitkan dengan proyeksi pendapatan masyarakat dan populasi BUKECAP secara keseluruhan. Pendekatan ini digunakan untuk menggambarkan sejauh mana dampak intervensi terhadap perekonomian regional tercermin pada tingkat kesejahteraan masyarakat pesisir.
+
+Tanpa adanya intervensi pengelolaan berbasis lahan dan pasar yang inklusif, pendapatan per kapita masyarakat pesisir diproyeksikan tumbuh secara alamiah hingga mencapai **Rp `r txt_pes_bau_2045` juta** pada tahun 2045. Pelaksanaan skenario intervensi secara konsisten menunjukkan deviasi positif di atas kurva BAU. Skenario IMLaS-1 serta IMLaS-2 secara bertahap menaikkan taraf pendapatan kawasan pesisir.
+
+Puncak potensi dicapai pada Skenario IMLaS-3 yang merupakan kombinasi optimal tata guna lahan, produktivitas, dan hilirisasi rantai nilai berbasis lahan/pesisir, di mana pendapatan per kapita masyarakat pesisir diproyeksikan meningkat hingga **Rp `r txt_pes_las123_2045` juta** pada tahun 2045. Penerapan skenario penuh IMLaS-3 menghasilkan tambahan pendapatan bagi masyarakat pesisir sebesar **Rp `r txt_pes_selisih` juta** lebih tinggi dibandingkan skenario BaU pada tahun 2045. Angka ini mencerminkan peningkatan sebesar **`r txt_pes_persen`%** pada pendapatan per kapita masyarakat pesisir jika dibandingkan dengan kondisi tanpa intervensi.
+
 ## Total Keuntungan Usaha
 
-Proyeksi total keuntungan usaha regional dihitung berdasarkan proporsi Surplus Usaha Bruto (Gross Operating Surplus) terhadap total PDRB, yang kemudian diselaraskan dengan proyeksi PDRB. Indikator ini mencerminkan porsi nilai tambah ekonomi yang diperoleh para pelaku usaha dan pemilik modal atas investasi serta aktivitas bisnis di wilayah BUKECAP.
-
-Tanpa adanya intervensi kebijakan perekonomian regional, keuntungan usaha diproyeksikan tumbuh secara alamiah hingga mencapai Rp291,38 triliun pada tahun 2045. Sedangkan dengan adanya penerapan skenario IMLAS menghasilkan capaian tertinggi nilai proyeksi keuntungan usaha mencapai Rp306,63 triliun pada akhir periode simulasi tahun 2045. Menerapkan skenario IMLaS-3 berpotensi memberikan tambahan keuntungan usaha sebesar Rp15,25 triliun lebih tinggi dibandingkan skenario BAU pada tahun 2045.
-
-Pendapatan keuntungan usaha menggambarkan manfaat ekonomi yang diterima oleh pelaku usaha sebagai hasil dari perkembangan aktivitas ekonomi di suatu wilayah. Grafik di bawah menunjukkan bahwa di akhir periode tahun 2045, potensi keuntungan usaha regional dapat ditingkatkan menjadi 5,2% lebih besar dengan menerapkan skenario IMLaS-3 dibanding skenario BaU. Melalui penerapan intervensi IMLaS-3, keuntungan usaha regional di BUKECAP secara rata-rata diproyeksikan 4,5% lebih tinggi dibandingkan jika wilayah berjalan dengan skenario BAU.
-
-```{r, echo = FALSE, warning=FALSE}
+```{r, untung, echo = FALSE, warning=FALSE}
 # proporsi surplus usaha bruto
 surplus <- as.numeric(io[baris_surplus, kolom_Sektor])
 surplus[is.na(surplus)] <- 0
@@ -2099,11 +2223,26 @@ knitr::kable(
 
 ```
 
+```{r, narasi-surplus-bk, include = FALSE}
+sur_bau_2045_val    <- final_surplus$surplus_BAU[final_surplus$Year == 2045]
+sur_las123_2045_val <- final_surplus$surplus_LAS123[final_surplus$Year == 2045]
+
+txt_sur_bau_2045_T    <- format(round(sur_bau_2045_val / 1e6, 2), decimal.mark = ",")
+txt_sur_las123_2045_T <- format(round(sur_las123_2045_val / 1e6, 2), decimal.mark = ",")
+txt_sur_selisih_T     <- format(round((sur_las123_2045_val - sur_bau_2045_val) / 1e6, 2), decimal.mark = ",")
+txt_sur_persen_2045   <- format(round(persen_kenaikan_surplus_2045, 2), decimal.mark = ",")
+txt_cagr_sur_las123   <- format(round(cagr_las123_surplus, 2), decimal.mark = ",")
+```
+Proyeksi total keuntungan usaha regional dihitung berdasarkan proporsi Surplus Usaha Bruto (Gross Operating Surplus) terhadap total PDRB, yang kemudian diselaraskan dengan proyeksi PDRB. Indikator ini mencerminkan porsi nilai tambah ekonomi yang diperoleh para pelaku usaha dan pemilik modal atas investasi serta aktivitas bisnis di wilayah BUKECAP.
+
+Tanpa adanya intervensi kebijakan perekonomian regional, keuntungan usaha diproyeksikan tumbuh secara alamiah hingga mencapai **Rp `r txt_sur_bau_2045_T` triliun** pada tahun 2045. Sedangkan dengan adanya penerapan skenario IMLaS-3 menghasilkan capaian tertinggi nilai proyeksi keuntungan usaha mencapai **Rp `r txt_sur_las123_2045_T` triliun** pada akhir periode simulasi tahun 2045. Menerapkan skenario IMLaS-3 berpotensi memberikan tambahan keuntungan usaha sebesar **Rp `r txt_sur_selisih_T` triliun** lebih tinggi dibandingkan skenario BAU pada tahun 2045.
+
+Pendapatan keuntungan usaha menggambarkan manfaat ekonomi yang diterima oleh pelaku usaha sebagai hasil dari perkembangan aktivitas ekonomi di suatu wilayah. Grafik menunjukkan bahwa di akhir periode tahun 2045, potensi keuntungan usaha regional dapat ditingkatkan menjadi **`r txt_sur_persen_2045`%** lebih besar dengan menerapkan skenario IMLaS-3 dibanding skenario BaU, dengan rerata laju pertumbuhan tahunan sebesar **`r txt_cagr_sur_las123`%**.
+
 ## Serapan Tenaga Kerja
 
-Proyeksi serapan tenaga kerja mengasumsikan penambahan tenaga kerja baru tahunan sebagai hasil akumulasi selisih pertumbuhan PDRB yang diselaraskan dengan nilai Labor Multiplier. Intervensi melalui skenario IMLaS diharapkan mampu menyerap lebih banyak tenaga kerja. Hasil proyeksi menunjukkan bahwa Intervensi skenario IMLaS-3 di akhir tahun 2045 diproyeksikan mampu meningkatkan total tenaga kerja sebesar 6.016.163 orang. Angka tersebut 5,2% lebih besar bila dibandingkan dengan hasil simulasi penerapan skenario BaU (Bussiness as Usual) yakni 5.719.673 orang.
 
-```{r, echo = FALSE, warning=FALSE}
+```{r, tk, echo = FALSE, warning=FALSE}
 # KONSTANTA TK
 meanLabMultiplier <- mean(tabel_multiplier_sektoral$Labour_Effect)
 
@@ -2321,15 +2460,23 @@ knitr::kable(
 
 ```
 
+```{r, narasi-tk-bk, include = FALSE}
+tk_bau_2045_val    <- final_tk$TK_BAU[final_tk$Year == 2045]
+tk_las123_2045_val <- final_tk$TK_LAS123[final_tk$Year == 2045]
+
+txt_tk_bau_2045    <- format(round(tk_bau_2045_val, 0), big.mark = ".", decimal.mark = ",")
+txt_tk_las123_2045 <- format(round(tk_las123_2045_val, 0), big.mark = ".", decimal.mark = ",")
+txt_tk_selisih     <- format(round(tk_las123_2045_val - tk_bau_2045_val, 0), big.mark = ".", decimal.mark = ",")
+txt_tk_persen      <- format(round(persen_kenaikan_tk_2045, 2), decimal.mark = ",")
+```
+
+Proyeksi serapan tenaga kerja mengasumsikan penambahan tenaga kerja baru tahunan sebagai hasil akumulasi selisih pertumbuhan PDRB yang diselaraskan dengan nilai *Labour Effect*. Intervensi melalui skenario IMLaS diharapkan mampu menyerap lebih banyak tenaga kerja. Hasil proyeksi menunjukkan bahwa intervensi skenario IMLaS-3 di akhir tahun 2045 diproyeksikan mampu meningkatkan total serapan tenaga kerja menjadi **`r txt_tk_las123_2045` orang** (bertambah **`r txt_tk_selisih` orang**). Angka tersebut **`r txt_tk_persen`%** lebih besar bila dibandingkan dengan hasil simulasi penerapan skenario BaU (*Business as Usual*) yakni **`r txt_tk_bau_2045` orang**.
+
+
 ## Keterkaitan SDA dengan sektor lain
 
-Indeks Total Forward Linkage (ITFL) atau Indeks Derajat Kepekaan mengukur sejauh mana sektor berbasis lahan berfungsi sebagai penyedia input (supplier) bagi pertumbuhan sektor-sektor perekonomian lainnya. Semakin tinggi nilai ITFL, semakin kuat dorongan yang diberikan oleh sektor lahan terhadap rantai pasok hilir (forward linkage) dan sektor olahan di dalam struktur ekonomi regional.
 
-Pada kondisi BAU, rerata nilai ITFL sektor lahan berada pada tingkat yang sangat datar dan stagnan di kisaran 0,18 sepanjang periode 2025 hingga 2045. Hal ini mengindikasikan bahwa tanpa adanya intervensi struktur perekonomian, keterkaitan sektor lahan terhadap sektor hilir tidak mengalami penguatan dan cenderung bertindak sekadar sebagai penyedia bahan baku mentah tanpa integrasi rantai nilai yang memadai. Penerapan skenario IMLAS-3 memperlihatkan peningkatan rerata ITFL yang signifikan dan konsisten membentuk pola naik. Dimulai dari titik awal yang sama pada tahun 2025–2027 (0,18), nilai ITFL meningkat secara bertahap menembus 0,185 pada kisaran tahun 2030, melampaui 0,19 pada periode 2040–2041, hingga mencapai puncaknya mendekati 0,20 pada tahun 2045.
-
-Kenaikan bertahap pada kurva simulasi LAS membuktikan bahwa intervensi kebijakan (penguatan akses lahan, peningkatan produktivitas, serta optimalisasi rantai nilai dan hilirisasi) berhasil mengubah peran sektor lahan dari sekadar sektor primer mentah menjadi mesin penggerak industri olahan lokal. Peningkatan nilai ITFL ini mengonfirmasi bahwa setiap pertumbuhan output pada sektor lahan di bawah skenario IMLAS-3 akan terdistribusi secara lebih luas sebagai input bagi sektor manufaktur, industri pengolahan, perdagangan, dan jasa terkait.
-
-```{r, echo = FALSE, warning=FALSE}
+```{r, keterkaitan-sda, echo = FALSE, warning=FALSE}
 ITFL_BAU <- mean(tabel_multiplier_sektoral$ITFL[DeskripsiSektor$Constrained == 1], na.rm = TRUE)
 
 # ==============================================================================
@@ -2524,6 +2671,22 @@ p_tren_ITFL <- ggplot(df_rerata_ITFL, aes(x = Tahun)) +
 p_tren_ITFL
 
 ```
+
+```{r, narasi-itfl-bk, include = FALSE}
+itfl_awal_val  <- df_rerata_ITFL$ITFL_BAU[df_rerata_ITFL$Tahun == 2025]
+itfl_akhir_val <- df_rerata_ITFL$ITFL_LAS123[df_rerata_ITFL$Tahun == 2045]
+itfl_naik_pct  <- ((itfl_akhir_val - itfl_awal_val) / itfl_awal_val) * 100
+
+txt_itfl_awal  <- format(round(itfl_awal_val, 4), decimal.mark = ",")
+txt_itfl_akhir <- format(round(itfl_akhir_val, 4), decimal.mark = ",")
+txt_itfl_pct   <- format(round(itfl_naik_pct, 2), decimal.mark = ",")
+```
+
+Indeks Total Forward Linkage (ITFL) atau Indeks Derajat Kepekaan mengukur sejauh mana sektor berbasis lahan berfungsi sebagai penyedia input (supplier) bagi pertumbuhan sektor-sektor perekonomian lainnya. Semakin tinggi nilai ITFL, semakin kuat dorongan yang diberikan oleh sektor lahan terhadap rantai pasok hilir (forward linkage) dan sektor olahan di dalam struktur ekonomi regional.
+
+Pada kondisi BAU, rerata nilai ITFL sektor lahan berada pada tingkat yang datar dan stagnan di kisaran **`r txt_itfl_awal`** sepanjang periode 2025 hingga 2045. Hal ini mengindikasikan bahwa tanpa adanya intervensi struktur perekonomian, keterkaitan sektor lahan terhadap sektor hilir tidak mengalami penguatan dan cenderung bertindak sekadar sebagai penyedia bahan baku mentah tanpa integrasi rantai nilai yang memadai. Penerapan skenario IMLaS-3 memperlihatkan peningkatan rerata ITFL yang signifikan dan konsisten membentuk pola naik dari **`r txt_itfl_awal`** pada tahun 2025 hingga mencapai puncaknya sebesar **`r txt_itfl_akhir`** pada tahun 2045 (meningkat sebesar **`r txt_itfl_pct`%**).
+
+Kenaikan bertahap pada kurva simulasi LAS membuktikan bahwa intervensi kebijakan (penguatan akses lahan, peningkatan produktivitas, serta optimalisasi rantai nilai dan hilirisasi) berhasil mengubah peran sektor lahan dari sekadar sektor primer mentah menjadi mesin penggerak industri olahan lokal. Peningkatan nilai ITFL ini mengonfirmasi bahwa setiap pertumbuhan output pada sektor lahan di bawah skenario IMLaS-3 akan terdistribusi secara lebih luas sebagai input bagi sektor manufaktur, industri pengolahan, perdagangan, dan jasa terkait.
 
 ## PDRB dengan mempertimbangkan peluruhan laju pertumbuhan (*Geometric Decay*)
 
